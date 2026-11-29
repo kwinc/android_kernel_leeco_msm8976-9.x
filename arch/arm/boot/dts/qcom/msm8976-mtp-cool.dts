@@ -24,7 +24,7 @@
 		ramoops_mem: ramoops_region@0 {
 			linux,reserve-contiguous-region;
 			linux,reserve-region;
-			reg = <0x0 0xdff00000 0x0 0x100000>;
+			reg = <0x0 0x9ff00000 0x0 0x100000>;
 			linux,remove-completely;
 			label = "ramoops_mem";
 		};
@@ -35,7 +35,7 @@
 	ramoops {
 		compatible = "ramoops";
 		status = "ok";
-		android,ramoops-buffer-start = <0xdff00000>;
+		android,ramoops-buffer-start = <0x9ff00000>;
 		android,ramoops-buffer-size =  <0x100000>;
 		android,ramoops-console-size = <0x80000>;
 		android,ramoops-record-size = <0x40000>;
