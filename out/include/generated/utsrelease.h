@@ -1,1 +1,1 @@
-#define UTS_RELEASE "3.10.108-nethunter-g23cde4a5"
+#define UTS_RELEASE "3.10.108-nethunter-g7c4a1a64-dirty"
