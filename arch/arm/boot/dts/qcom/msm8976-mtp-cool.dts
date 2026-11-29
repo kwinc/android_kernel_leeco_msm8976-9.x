@@ -41,7 +41,7 @@
 		android,ramoops-record-size = <0x40000>;
 		android,ramoops-ftrace-size = <0x0>;
 		android,ramoops-pmsg-size = <0x0>;
-		android,ramoops-dump-oops = <0x0>;
+		android,ramoops-dump-oops = <0x1>;
 		linux,contiguous-region = <&ramoops_mem>;
 	};
 };
