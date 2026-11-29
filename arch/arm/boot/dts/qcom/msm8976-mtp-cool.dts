@@ -19,6 +19,17 @@
 	model = "Qualcomm Technologies, Inc. MSM8976v1.1 MTP";
 	compatible = "qcom,msm8976-mtp", "qcom,msm8976", "qcom,mtp";
 	qcom,board-id= <8 0>;
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		ramoops_region: ramoops@0dff00000 {
+			reg = <0x0 0xdff00000 0x0 0x100000>;
+			no-map;
+		};
+	};
 };
 
 #include "cool/cool-overlay.dtsi"
