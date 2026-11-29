@@ -375,6 +375,12 @@ static int ramoops_init_przs(struct device *dev, struct ramoops_context *cxt,
 	if (!cxt->record_size)
 		return 0;
 
+	dev_info(dev, "DBG przs: phys=0x%llx paddr=0x%llx dump=0x%zx size=0x%lx record=0x%lx console=0x%lx ftrace=0x%lx pmsg=0x%lx\n",
+		 (unsigned long long)cxt->phys_addr, (unsigned long long)*paddr,
+		 dump_mem_sz, (unsigned long)cxt->size, (unsigned long)cxt->record_size,
+		 (unsigned long)cxt->console_size, (unsigned long)cxt->ftrace_size,
+		 (unsigned long)cxt->pmsg_size);
+
 	if (*paddr + dump_mem_sz - cxt->phys_addr > cxt->size) {
 		dev_err(dev, "no room for dumps\n");
 		return -ENOMEM;
@@ -548,6 +554,11 @@ static int ramoops_probe(struct platform_device *pdev)
 	if (pdev->dev.of_node)
 		ramoops_of_init(pdev);
 
+	dev_info(dev, "DBG probe: of_node=%p mem=0x%lx addr=0x%llx rec=0x%lx con=0x%lx\n",
+		 pdev->dev.of_node, (unsigned long)pdata->mem_size,
+		 (unsigned long long)pdata->mem_address,
+		 (unsigned long)pdata->record_size, (unsigned long)pdata->console_size);
+
 	/* Only a single ramoops area allowed at a time, so fail extra
 	 * probes.
 	 */
@@ -575,13 +586,13 @@ static int ramoops_probe(struct platform_device *pdev)
 	if (!pdata->ecc_info.ecc_size)
 		pdata->ecc_info.ecc_size = ramoops_ecc == 1 ? 16 : ramoops_ecc;
 
-	cxt->size = pdata->mem_size;
-	cxt->phys_addr = pdata->mem_address;
+	cxt->size = (unsigned long)(pdata->mem_size & 0xffffffffULL);
+	cxt->phys_addr = (phys_addr_t)(pdata->mem_address & 0xffffffffULL);
 	cxt->memtype = pdata->mem_type;
-	cxt->record_size = pdata->record_size;
-	cxt->console_size = pdata->console_size;
-	cxt->ftrace_size = pdata->ftrace_size;
-	cxt->pmsg_size = pdata->pmsg_size;
+	cxt->record_size = (size_t)(pdata->record_size & 0xffffffffULL);
+	cxt->console_size = (size_t)(pdata->console_size & 0xffffffffULL);
+	cxt->ftrace_size = (size_t)(pdata->ftrace_size & 0xffffffffULL);
+	cxt->pmsg_size = (size_t)(pdata->pmsg_size & 0xffffffffULL);
 	cxt->dump_oops = pdata->dump_oops;
 	cxt->ecc_info = pdata->ecc_info;
 
