@@ -12,6 +12,16 @@
  */
 
 /dts-v1/;
+
+/* REAL reservations (FDT reservemap): qcom linux,reserve-* and remove-completely props
+ * are NOT parsed by this arm64 tree — regions were never actually reserved and the
+ * bootlog writes corrupted live pages (boxA/devmem2 crash). /memreserve/ IS honored:
+ * early_init_fdt_scan_reserved_mem() processes header reservemap (arch/arm64/mm/init.c).
+ * In-tree dtc grammar: memreserves must follow /dts-v1/; directly, before the tree.
+ */
+/memreserve/ 0xdff00000 0x100000;	/* ramoops console+records */
+/memreserve/ 0xdff20000 0x50000;	/* bootlog blackbox (init/main.c) */
+
 #include "msm8976-v1.1.dtsi"
 #include "msm8976-mtp.dtsi"
 
@@ -27,6 +37,13 @@
 			reg = <0x0 0xdff00000 0x0 0x100000>;
 			linux,remove-completely;
 			label = "ramoops_mem";
+		};
+		bootlog_mem: bootlog_region@0 {
+			linux,reserve-contiguous-region;
+			linux,reserve-region;
+			reg = <0x0 0xdff20000 0x0 0x50000>;
+			linux,remove-completely;
+			label = "bootlog_mem";
 		};
 	};
 };

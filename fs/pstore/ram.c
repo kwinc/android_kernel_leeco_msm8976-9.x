@@ -441,7 +441,11 @@ static int ramoops_init_prz(struct device *dev, struct ramoops_context *cxt,
 		return err;
 	}
 
-	persistent_ram_zap(*prz);
+	/* CRITICAL DEBUG FIX: vendor tree zapped the console prz at every probe,
+	 * destroying the previous (crashed) boot's log before pstore could show it.
+	 * Keep old contents; new kernel just appends into the buffer.
+	 */
+	//persistent_ram_zap(*prz);
 
 	*paddr += sz;
 
