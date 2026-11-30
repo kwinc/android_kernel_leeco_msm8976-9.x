@@ -262,7 +262,9 @@ static struct notifier_block wnb = {
 /* On SMD channel 4K of maximum data can be transferred, including message
  * header, so NV fragment size as next multiple of 1Kb is 3Kb.
  */
-#define NV_FRAGMENT_SIZE  3072
+/* Уменьшено с 3072: WCNSS CCPU на msm8952 не дренажит TX FIFO
+ * при пакетах >2K (постоянный ENOSPC). 1024+12 влезает всегда. */
+#define NV_FRAGMENT_SIZE  1024
 #define MAX_CALIBRATED_DATA_SIZE  (64*1024)
 #define LAST_FRAGMENT        (1 << 0)
 #define MESSAGE_TO_FOLLOW    (1 << 1)
@@ -545,6 +547,21 @@ static ssize_t wcnss_version_show(struct device *dev,
 
 static DEVICE_ATTR(wcnss_version, S_IRUSR,
 		wcnss_version_show, NULL);
+
+/* Повторный скачивание NV из userspace: echo 1 > retry_nv
+ * (спасает, когда первый заход упал по ENOSPC в SMD) */
+static void wcnss_nvbin_dnld_main(struct work_struct *worker);
+static ssize_t retry_nv_store(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	if (!penv)
+		return -ENODEV;
+	penv->nv_downloaded = 0;
+	schedule_work(&penv->wcnssctrl_nvbin_dnld_work);
+	return count;
+}
+
+static DEVICE_ATTR(retry_nv, S_IWUSR, NULL, retry_nv_store);
 
 void wcnss_riva_dump_pmic_regs(void)
 {
@@ -1169,8 +1186,14 @@ static int wcnss_create_sysfs(struct device *dev)
 	if (ret)
 		goto remove_version;
 
+	ret = device_create_file(dev, &dev_attr_retry_nv);
+	if (ret)
+		goto remove_mac;
+
 	return 0;
 
+remove_mac:
+	device_remove_file(dev, &dev_attr_wcnss_mac_addr);
 remove_version:
 	device_remove_file(dev, &dev_attr_wcnss_version);
 remove_thermal:
@@ -1188,6 +1211,7 @@ static void wcnss_remove_sysfs(struct device *dev)
 		device_remove_file(dev, &dev_attr_thermal_mitigation);
 		device_remove_file(dev, &dev_attr_wcnss_version);
 		device_remove_file(dev, &dev_attr_wcnss_mac_addr);
+		device_remove_file(dev, &dev_attr_retry_nv);
 	}
 }
 
@@ -2432,16 +2456,19 @@ static void wcnss_nvbin_dnld(void)
 
 		ret = wcnss_smd_tx(outbuffer, dnld_req_msg->hdr.msg_len);
 
+		/* Терпеливое ожидание: WCNSS CCPU может просыпаться с
+		 * задержкой; ждём дренаж канала до 10 c на фрагмент. */
 		retry_count = 0;
-		while ((ret == -ENOSPC) && (retry_count <= 3)) {
-			pr_debug("wcnss: %s: smd tx failed, ENOSPC\n",
-				__func__);
-			pr_debug("fragment: %d, len: %d, TotFragments: %d, retry_count: %d\n",
-				count, dnld_req_msg->hdr.msg_len,
-				total_fragments, retry_count);
+		while ((ret == -ENOSPC) && (retry_count < 100)) {
+			if ((retry_count % 20) == 0)
+				pr_info("wcnss: nv frag %d/%d waiting: wavail=%d ravail=%d\n",
+					count, total_fragments,
+					smd_write_avail(penv->smd_ch),
+					smd_read_avail(penv->smd_ch));
 
-			/* wait and try again */
-			msleep(20);
+			/* подтолкнуть разборку входящего, если RX стоит */
+			schedule_work(&penv->wcnssctrl_rx_work);
+			msleep(100);
 			retry_count++;
 			ret = wcnss_smd_tx(outbuffer,
 				dnld_req_msg->hdr.msg_len);
